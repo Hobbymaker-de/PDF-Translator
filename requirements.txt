@@ -1,5 +1,6 @@
 pymupdf==2.1
 langdetect==1.0.9
+python-docx==1.2.0
 argostranslate==1.11.0
 
 # Nur zum Bauen der .exe (PDF-Translator.spec)

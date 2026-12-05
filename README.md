@@ -1,6 +1,6 @@
 # PDF-Übersetzer (nach Deutsch)
 
-Ein Offline-Werkzeug, das Text aus PDF-Dateien extrahiert und ihn mit lokalen Übersetzungsmodellen nach Deutsch übersetzt. Es werden keine Daten ins Internet gesendet. Das Ergebnis wird als Textdatei (`.txt`) gespeichert.
+Ein Offline-Werkzeug, das Text aus PDF-Dateien extrahiert und ihn mit lokalen Übersetzungsmodellen nach Deutsch übersetzt. Es werden keine Daten ins Internet gesendet. Das Ergebnis wird als PDF im Layout des Originals, als Word-Dokument (`.docx`) und/oder als Textdatei (`.txt`) gespeichert.
 
 ## Funktionen
 
@@ -8,12 +8,18 @@ Ein Offline-Werkzeug, das Text aus PDF-Dateien extrahiert und ihn mit lokalen Ü
 - Kommandozeilenmodus für Stapelverarbeitung oder Automatisierung
 - Automatische Erkennung der Ausgangssprache (`langdetect`), oder manuelle Auswahl
 - Übersetzung mit [Argos Translate](https://www.argosopentech.com/), vollständig offline
-- Ausgabe mit Seitenmarkierungen (`--- Seite n ---`); Seiten ohne erkennbaren Text werden gemeldet
+- Drei Ausgabeformate, auch mehrere in einem Durchgang (die Übersetzung läuft nur einmal):
+  - **PDF (Layout wie Original):** Bilder, Tabellen, Linien und Farben bleiben erhalten. Der deutsche Text steht an der Stelle des Originaltexts, in Schriftgröße, Farbe, Fett- und Kursivdruck des Originals. Längerer deutscher Text darf bis zur nächsten Linie oder zum nächsten Text wachsen und wird nur wenn nötig verkleinert.
+  - **Word:** ein Absatz je Textblock mit Größe, Fett- und Kursivdruck; jede PDF-Seite beginnt auf einer neuen Seite.
+  - **Text:** mit Seitenmarkierungen (`--- Seite n ---`).
+- Symbole (✓, ☐ …) und Lücken in Übungstexten (`_____`, `.....`) bleiben bei der Übersetzung erhalten
+- Seiten ohne erkennbaren Text (Scans) werden gemeldet; in der PDF bleiben sie unverändert
 
 ## Voraussetzungen
 
 - Windows (die fertige `.exe` wird für Windows gebaut)
 - Python 3.13 (das Projekt wurde mit 3.13 getestet)
+- Auf einem Intel-Mac: Python 3.12 (siehe [Entwicklung auf dem Mac](#entwicklung-auf-dem-mac))
 
 ## Installation
 
@@ -45,20 +51,23 @@ python pdf_translator.py
 
 1. PDF-Datei über „Durchsuchen …“ auswählen.
 2. Ausgangssprache wählen (oder „Automatisch erkennen“).
-3. „Übersetzen“ klicken und Speicherort wählen.
+3. Ausgabeformate ankreuzen (PDF, Word, Text; Standard: PDF).
+4. „Übersetzen“ klicken und Speicherort wählen. Bei mehreren Formaten werden die weiteren Dateien mit gleichem Namen und passender Endung daneben gespeichert.
 
 ### Kommandozeile
 
 ```powershell
 python pdf_translator.py --cli datei.pdf
 python pdf_translator.py --cli datei.pdf --source en --out ergebnis.txt
+python pdf_translator.py --cli datei.pdf --format pdf,docx
 ```
 
 | Option | Beschreibung |
 | --- | --- |
 | `--cli` | ohne Oberfläche ausführen |
 | `--source` | Ausgangssprache als Code (z. B. `en`, `el`, `ru`) oder `auto` (Standard) |
-| `--out` | Ausgabedatei; Standard ist `<PDF-Name>_de.txt` neben der PDF |
+| `--format` | Ausgabeformate mit Komma getrennt: `pdf`, `docx`, `txt`. Ohne Angabe gilt die Endung von `--out`, sonst `txt` |
+| `--out` | Ausgabedatei; die Endung wird je Format gesetzt. Standard ist `<PDF-Name>_de` neben der PDF |
 
 ## Eine .exe bauen
 
@@ -67,6 +76,30 @@ pyinstaller PDF-Translator.spec
 ```
 
 Das Ergebnis liegt in `dist\PDF-Translator\`. Der Ordner `models\argos` wird beim Bauen mit eingepackt, daher vorher `download_models.py` ausführen.
+
+## Grenzen der Layout-PDF
+
+- Gescannte Seiten ohne Textebene bleiben unverändert (keine Texterkennung).
+- Gedrehter Text bleibt im Original.
+- Innerhalb eines Absatzes gilt eine Formatierung: Ist nur ein Wort fett, wird der Absatz nach der überwiegenden Formatierung gesetzt.
+- Die Schrift ist eine Standardschrift (mit oder ohne Serifen), nicht die Originalschrift.
+
+## Entwicklung auf dem Mac
+
+Auf Intel-Macs gibt es PyTorch (für Argos/Stanza) nur bis Version 2.2.2, das höchstens Python 3.12 unterstützt. PyMuPDF 2.1 und sentencepiece 0.2.3 gibt es dort nicht als fertige Pakete. Daher:
+
+```bash
+uv venv --python 3.12 ~/.venvs/pdf-translator
+grep -v pymupdf requirements.txt > /tmp/req-mac.txt
+uv pip install --python ~/.venvs/pdf-translator/bin/python \
+    --only-binary sentencepiece,pymupdf,torch,ctranslate2,numpy \
+    -r /tmp/req-mac.txt pymupdf "numpy<2"
+~/.venvs/pdf-translator/bin/python pdf_translator.py
+```
+
+Das venv liegt bewusst außerhalb des SynologyDrive-Ordners (über 1 GB, und Mac-Dateien laufen nicht unter Windows).
+
+Auf macOS setzt das Programm `OMP_NUM_THREADS=1`. Sonst stürzt die Satztrennung ab, weil PyTorch und CTranslate2 jeweils eine eigene OpenMP-Bibliothek mitbringen.
 
 ## Projektstruktur
 
